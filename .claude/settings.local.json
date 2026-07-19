@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(export NODE_OPTIONS=\"--use-system-ca\")",
+      "Bash(timeout 30 npm run start:bot)"
+    ]
+  }
+}
