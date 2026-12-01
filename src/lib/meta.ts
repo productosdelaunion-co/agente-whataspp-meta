@@ -80,6 +80,8 @@ export function extractTextMessagesFromPayload(payload: MetaWebhookPayload): Met
 }
 
 export async function handleMetaInboundMessage(message: MetaInboundMessage): Promise<void> {
+  setConnectionState({ status: "connected", phone: message.phoneNumberId });
+
   const conversation = getOrCreateConversation(message.from, message.from);
   const conversationId = conversation.id;
   insertMessage(conversationId, "user", message.text);
@@ -88,7 +90,6 @@ export async function handleMetaInboundMessage(message: MetaInboundMessage): Pro
   const mode = conversation.mode;
 
   if (mode === "HUMAN") {
-    setConnectionState({ status: "connected" });
     return;
   }
 
