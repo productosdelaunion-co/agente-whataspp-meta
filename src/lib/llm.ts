@@ -13,7 +13,7 @@ import type { Message } from "./db";
 // pasando `ca` explícito al agente HTTPS.
 const openaiHttpsAgent = new https.Agent({ ca: [...tls.rootCertificates] });
 
-function getClient(): OpenAI {
+export function getClient(): OpenAI {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY no está definida en el entorno");

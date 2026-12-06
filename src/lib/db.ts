@@ -16,6 +16,13 @@ function ensureSchema(): Promise<void> {
         created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
       );
 
+      ALTER TABLE conversations
+        ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'NUEVO'
+          CHECK (stage IN ('NUEVO','COTIZANDO','PEDIDO_CONFIRMADO','PAGADO','ENVIADO','ENTREGADO','PERDIDO'));
+
+      ALTER TABLE conversations
+        ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
+
       CREATE TABLE IF NOT EXISTS messages (
         id SERIAL PRIMARY KEY,
         conversation_id INTEGER NOT NULL REFERENCES conversations(id),
@@ -50,6 +57,44 @@ function ensureSchema(): Promise<void> {
 
       CREATE INDEX IF NOT EXISTS idx_outbox_pending
         ON outbox(sent, created_at);
+
+      CREATE TABLE IF NOT EXISTS conversation_notes (
+        id SERIAL PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+        content TEXT NOT NULL,
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_notes_conv
+        ON conversation_notes(conversation_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS orders (
+        id SERIAL PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+        description TEXT NOT NULL,
+        amount NUMERIC(12,2) NOT NULL,
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_orders_conv ON orders(conversation_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
+
+      CREATE TABLE IF NOT EXISTS attachments (
+        id SERIAL PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+        media_url TEXT NOT NULL,
+        media_content_type TEXT NOT NULL,
+        kind TEXT CHECK(kind IN ('voucher','shipping_guide','unknown')) NOT NULL DEFAULT 'unknown',
+        extracted_amount NUMERIC(12,2),
+        extracted_reference TEXT,
+        extracted_date TEXT,
+        explanation TEXT,
+        review_status TEXT CHECK(review_status IN ('pending','confirmed','rejected')) NOT NULL DEFAULT 'pending',
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_attachments_conv ON attachments(conversation_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_attachments_pending ON attachments(review_status) WHERE review_status = 'pending';
     `.simple().then(() => undefined);
   }
   return ready;
@@ -57,17 +102,71 @@ function ensureSchema(): Promise<void> {
 
 export type ConversationMode = "AI" | "HUMAN";
 
+export const STAGE_VALUES = [
+  "NUEVO",
+  "COTIZANDO",
+  "PEDIDO_CONFIRMADO",
+  "PAGADO",
+  "ENVIADO",
+  "ENTREGADO",
+  "PERDIDO",
+] as const;
+
+export type ConversationStage = (typeof STAGE_VALUES)[number];
+
 export interface Conversation {
   id: number;
   phone: string;
   name: string | null;
   mode: ConversationMode;
+  stage: ConversationStage;
+  tags: string[];
   last_message_at: number | null;
   created_at: number;
 }
 
 export interface ConversationWithPreview extends Conversation {
   last_message_preview: string | null;
+}
+
+export interface ConversationNote {
+  id: number;
+  conversation_id: number;
+  content: string;
+  created_at: number;
+}
+
+export interface Order {
+  id: number;
+  conversation_id: number;
+  description: string;
+  amount: number;
+  created_at: number;
+}
+
+export type AttachmentKind = "voucher" | "shipping_guide" | "unknown";
+export type AttachmentReviewStatus = "pending" | "confirmed" | "rejected";
+
+export interface Attachment {
+  id: number;
+  conversation_id: number;
+  media_url: string;
+  media_content_type: string;
+  kind: AttachmentKind;
+  extracted_amount: number | null;
+  extracted_reference: string | null;
+  extracted_date: string | null;
+  explanation: string | null;
+  review_status: AttachmentReviewStatus;
+  created_at: number;
+}
+
+export interface ExtractedReceiptData {
+  kind: AttachmentKind;
+  amount: number | null;
+  reference: string | null;
+  date: string | null;
+  explanation: string;
 }
 
 export type MessageRole = "user" | "assistant" | "human";
@@ -163,6 +262,193 @@ export async function getRecentHistory(conversationId: number, limit = 20): Prom
 export async function setMode(conversationId: number, mode: ConversationMode): Promise<void> {
   await ensureSchema();
   await sql`UPDATE conversations SET mode = ${mode} WHERE id = ${conversationId}`;
+}
+
+export async function setStage(conversationId: number, stage: ConversationStage): Promise<void> {
+  await ensureSchema();
+  await sql`UPDATE conversations SET stage = ${stage} WHERE id = ${conversationId}`;
+}
+
+export async function setTags(conversationId: number, tags: string[]): Promise<void> {
+  await ensureSchema();
+  await sql`UPDATE conversations SET tags = ${tags}::text[] WHERE id = ${conversationId}`;
+}
+
+export async function getAllTags(): Promise<string[]> {
+  await ensureSchema();
+  const rows = await sql<
+    { tag: string }[]
+  >`SELECT DISTINCT unnest(tags) AS tag FROM conversations ORDER BY tag`;
+  return rows.map((r) => r.tag);
+}
+
+export async function addNote(conversationId: number, content: string): Promise<ConversationNote> {
+  await ensureSchema();
+  const [note] = await sql<
+    ConversationNote[]
+  >`INSERT INTO conversation_notes (conversation_id, content) VALUES (${conversationId}, ${content}) RETURNING *`;
+  return note;
+}
+
+export async function getNotes(conversationId: number): Promise<ConversationNote[]> {
+  await ensureSchema();
+  return sql<
+    ConversationNote[]
+  >`SELECT * FROM conversation_notes WHERE conversation_id = ${conversationId} ORDER BY created_at DESC, id DESC`;
+}
+
+export async function deleteNote(id: number): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM conversation_notes WHERE id = ${id}`;
+}
+
+export async function addOrder(
+  conversationId: number,
+  description: string,
+  amount: number
+): Promise<Order> {
+  await ensureSchema();
+  const [row] = await sql<
+    Order[]
+  >`INSERT INTO orders (conversation_id, description, amount) VALUES (${conversationId}, ${description}, ${amount}) RETURNING *`;
+  return { ...row, amount: Number(row.amount) };
+}
+
+export async function getOrders(conversationId: number): Promise<Order[]> {
+  await ensureSchema();
+  const rows = await sql<
+    Order[]
+  >`SELECT * FROM orders WHERE conversation_id = ${conversationId} ORDER BY created_at DESC, id DESC`;
+  return rows.map((row) => ({ ...row, amount: Number(row.amount) }));
+}
+
+export async function deleteOrder(id: number): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM orders WHERE id = ${id}`;
+}
+
+export interface SalesSummary {
+  totalAll: number;
+  totalThisMonth: number;
+  countByStage: Record<ConversationStage, number>;
+}
+
+export async function getSalesSummary(): Promise<SalesSummary> {
+  await ensureSchema();
+
+  const [totals] = await sql<{ total_all: number; total_this_month: number }[]>`
+    SELECT
+      COALESCE(SUM(amount), 0)::float8 AS total_all,
+      COALESCE(
+        SUM(amount) FILTER (
+          WHERE created_at >= extract(epoch from date_trunc('month', now()))::bigint
+        ),
+        0
+      )::float8 AS total_this_month
+    FROM orders
+  `;
+
+  const stageRows = await sql<
+    { stage: ConversationStage; count: number }[]
+  >`SELECT stage, COUNT(*)::int AS count FROM conversations GROUP BY stage`;
+
+  const countByStage = STAGE_VALUES.reduce((acc, stage) => {
+    acc[stage] = 0;
+    return acc;
+  }, {} as Record<ConversationStage, number>);
+
+  for (const row of stageRows) {
+    countByStage[row.stage] = row.count;
+  }
+
+  return {
+    totalAll: Number(totals.total_all),
+    totalThisMonth: Number(totals.total_this_month),
+    countByStage,
+  };
+}
+
+function mapAttachmentRow(row: Attachment): Attachment {
+  return { ...row, extracted_amount: row.extracted_amount === null ? null : Number(row.extracted_amount) };
+}
+
+export async function addAttachment(
+  conversationId: number,
+  mediaUrl: string,
+  mediaContentType: string,
+  extracted: ExtractedReceiptData
+): Promise<Attachment> {
+  await ensureSchema();
+  const [row] = await sql<Attachment[]>`
+    INSERT INTO attachments (
+      conversation_id, media_url, media_content_type, kind,
+      extracted_amount, extracted_reference, extracted_date, explanation
+    ) VALUES (
+      ${conversationId}, ${mediaUrl}, ${mediaContentType}, ${extracted.kind},
+      ${extracted.amount}, ${extracted.reference}, ${extracted.date}, ${extracted.explanation}
+    ) RETURNING *
+  `;
+  return mapAttachmentRow(row);
+}
+
+export async function getAttachmentById(id: number): Promise<Attachment | null> {
+  await ensureSchema();
+  const [row] = await sql<Attachment[]>`SELECT * FROM attachments WHERE id = ${id}`;
+  return row ? mapAttachmentRow(row) : null;
+}
+
+export async function getAttachmentsForConversation(conversationId: number): Promise<Attachment[]> {
+  await ensureSchema();
+  const rows = await sql<
+    Attachment[]
+  >`SELECT * FROM attachments WHERE conversation_id = ${conversationId} ORDER BY created_at DESC, id DESC`;
+  return rows.map(mapAttachmentRow);
+}
+
+export async function getPendingAttachments(): Promise<
+  (Attachment & { phone: string; name: string | null })[]
+> {
+  await ensureSchema();
+  const rows = await sql<(Attachment & { phone: string; name: string | null })[]>`
+    SELECT a.*, c.phone, c.name
+    FROM attachments a
+    JOIN conversations c ON c.id = a.conversation_id
+    WHERE a.review_status = 'pending'
+    ORDER BY a.created_at ASC
+  `;
+  return rows.map((row) => ({ ...mapAttachmentRow(row), phone: row.phone, name: row.name }));
+}
+
+export async function confirmAttachment(
+  id: number,
+  overrides?: { amount?: number; description?: string; reference?: string }
+): Promise<void> {
+  await ensureSchema();
+  const attachment = await getAttachmentById(id);
+  if (!attachment) return;
+
+  if (attachment.kind === "voucher") {
+    const amount = overrides?.amount ?? attachment.extracted_amount;
+    if (amount !== null && amount !== undefined) {
+      await addOrder(
+        attachment.conversation_id,
+        overrides?.description ?? "Comprobante de pago (WhatsApp)",
+        amount
+      );
+    }
+    await setStage(attachment.conversation_id, "PAGADO");
+  } else if (attachment.kind === "shipping_guide") {
+    const reference = overrides?.reference ?? attachment.extracted_reference;
+    await addNote(attachment.conversation_id, `Guía de envío: ${reference ?? "(sin número)"}`);
+    await setStage(attachment.conversation_id, "ENVIADO");
+  }
+
+  await sql`UPDATE attachments SET review_status = 'confirmed' WHERE id = ${id}`;
+}
+
+export async function rejectAttachment(id: number): Promise<void> {
+  await ensureSchema();
+  await sql`UPDATE attachments SET review_status = 'rejected' WHERE id = ${id}`;
 }
 
 export async function listConversations(): Promise<ConversationWithPreview[]> {

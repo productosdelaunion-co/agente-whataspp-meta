@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { getOrCreateConversation, insertMessage, getRecentHistory, setConnectionState } from "./db";
 import { generateReply } from "./llm";
 import { sendTwilioTextMessage } from "./twilio-client";
+import { handleIncomingAttachment } from "./attachments";
 
 export interface TwilioInboundMessage {
   from: string;
@@ -9,6 +10,8 @@ export interface TwilioInboundMessage {
   messageId: string;
   text: string;
   profileName: string | null;
+  mediaUrl: string | null;
+  mediaContentType: string | null;
 }
 
 export function verifyTwilioSignature(
@@ -33,10 +36,15 @@ export function verifyTwilioSignature(
 }
 
 export function parseTwilioInboundMessage(params: Record<string, string>): TwilioInboundMessage | null {
-  const text = params.Body?.trim();
+  const text = params.Body?.trim() ?? "";
   const from = params.From;
   const to = params.To;
-  if (!text || !from || !to) return null;
+  const numMedia = Number(params.NumMedia ?? "0");
+  const mediaUrl = numMedia > 0 ? params.MediaUrl0 ?? null : null;
+  const mediaContentType = numMedia > 0 ? params.MediaContentType0 ?? null : null;
+
+  if (!from || !to) return null;
+  if (!text && !mediaUrl) return null;
 
   return {
     from: from.replace(/^whatsapp:/, ""),
@@ -44,6 +52,8 @@ export function parseTwilioInboundMessage(params: Record<string, string>): Twili
     messageId: params.MessageSid ?? "",
     text,
     profileName: params.ProfileName ?? null,
+    mediaUrl,
+    mediaContentType,
   };
 }
 
@@ -52,6 +62,15 @@ export async function handleTwilioInboundMessage(message: TwilioInboundMessage):
 
   const conversation = await getOrCreateConversation(message.from, message.profileName ?? message.from);
   const conversationId = conversation.id;
+
+  const isImage = Boolean(message.mediaUrl && message.mediaContentType?.startsWith("image/"));
+
+  if (isImage) {
+    await insertMessage(conversationId, "user", message.text || "[imagen adjunta]");
+    await handleIncomingAttachment(conversationId, message.from, message.mediaUrl!, message.mediaContentType!);
+    return;
+  }
+
   await insertMessage(conversationId, "user", message.text);
 
   const history = await getRecentHistory(conversationId, 20);

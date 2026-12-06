@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import MessageBubble from "./MessageBubble";
 import ModeToggle from "./ModeToggle";
+import StageSelector from "./StageSelector";
+import type { ConversationStage } from "@/lib/stages";
 
 interface MessageItem {
   id: number;
@@ -16,12 +18,14 @@ interface ConversationData {
   phone: string;
   name: string | null;
   mode: "AI" | "HUMAN";
+  stage: ConversationStage;
 }
 
 interface ConversationPanelProps {
   conversation: ConversationData;
   messages: MessageItem[];
   onModeChanged: (id: number, mode: "AI" | "HUMAN") => void;
+  onStageChanged: (id: number, stage: ConversationStage) => void;
   onDeleted: (id: number) => void;
   onMessageSent: () => void;
 }
@@ -30,6 +34,7 @@ export default function ConversationPanel({
   conversation,
   messages,
   onModeChanged,
+  onStageChanged,
   onDeleted,
   onMessageSent,
 }: ConversationPanelProps) {
@@ -86,6 +91,11 @@ export default function ConversationPanel({
           <p className="text-sm text-gray-400">{conversation.phone}</p>
         </div>
         <div className="flex items-center gap-3">
+          <StageSelector
+            conversationId={conversation.id}
+            stage={conversation.stage}
+            onChanged={(stage) => onStageChanged(conversation.id, stage)}
+          />
           <ModeToggle
             conversationId={conversation.id}
             mode={conversation.mode}
