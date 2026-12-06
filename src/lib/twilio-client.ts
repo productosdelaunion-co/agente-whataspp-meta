@@ -2,19 +2,20 @@ export async function sendTwilioTextMessage(to: string, body: string): Promise<v
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
-  const contentSid = process.env.TWILIO_CONTENT_SID;
 
-  if (!accountSid || !authToken || !fromNumber || !contentSid) {
+  if (!accountSid || !authToken || !fromNumber) {
     throw new Error(
-      "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_NUMBER o TWILIO_CONTENT_SID no configurados"
+      "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN o TWILIO_WHATSAPP_NUMBER no configurados"
     );
   }
 
+  // Respuesta dentro de la ventana de 24h de servicio al cliente: se puede
+  // enviar texto libre, sin plantilla aprobada por Meta (esa solo hace falta
+  // para mensajes que inicia el negocio fuera de esa ventana).
   const params = new URLSearchParams({
     From: fromNumber,
     To: `whatsapp:${to}`,
-    ContentSid: contentSid,
-    ContentVariables: JSON.stringify({ "1": body }),
+    Body: body,
   });
 
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
