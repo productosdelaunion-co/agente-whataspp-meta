@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "id inválido" }, { status: 400 });
   }
 
-  const conversation = getConversationById(id);
+  const conversation = await getConversationById(id);
   if (!conversation) {
     return NextResponse.json({ error: "conversación no encontrada" }, { status: 404 });
   }
@@ -25,6 +25,6 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "mode debe ser 'AI' o 'HUMAN'" }, { status: 400 });
   }
 
-  setMode(id, mode);
+  await setMode(id, mode);
   return NextResponse.json({ ok: true });
 }

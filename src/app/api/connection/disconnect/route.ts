@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { setConnectionState } from "@/lib/db";
 
 export async function POST() {
-  setConnectionState({ status: "disconnected", qr_string: null, phone: null });
+  await setConnectionState({ status: "disconnected", qr_string: null, phone: null });
 
   const authDir = path.resolve(process.cwd(), "auth");
   fs.rmSync(authDir, { recursive: true, force: true });

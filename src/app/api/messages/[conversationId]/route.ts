@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const limitParam = req.nextUrl.searchParams.get("limit");
   const limit = limitParam ? Number(limitParam) : 50;
 
-  const messages = getMessages(id, limit);
+  const messages = await getMessages(id, limit);
   return NextResponse.json({ messages });
 }
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "id inválido" }, { status: 400 });
   }
 
-  const conversation = getConversationById(id);
+  const conversation = await getConversationById(id);
   if (!conversation) {
     return NextResponse.json({ error: "conversación no encontrada" }, { status: 404 });
   }
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "content requerido" }, { status: 400 });
   }
 
-  const message = insertMessage(id, "human", content);
-  enqueueOutbox(id, conversation.phone, content);
+  const message = await insertMessage(id, "human", content);
+  await enqueueOutbox(id, conversation.phone, content);
 
   return NextResponse.json({ ok: true, messageId: message.id });
 }

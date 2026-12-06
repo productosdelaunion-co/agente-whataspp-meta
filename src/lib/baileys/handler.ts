@@ -61,15 +61,15 @@ async function handleIncoming(sock: WASocket, msg: WAMessage): Promise<void> {
 
   console.log(`[bot] ← Mensaje de ${phone}: "${text}"`);
 
-  const convo = getOrCreateConversation(phone, pushName);
-  insertMessage(convo.id, "user", text);
+  const convo = await getOrCreateConversation(phone, pushName);
+  await insertMessage(convo.id, "user", text);
 
   // Re-leer por id: el toggle AI/HUMAN pudo haber pasado entre la
   // creación de la conversación y este check.
-  const fresh = getConversationById(convo.id);
+  const fresh = await getConversationById(convo.id);
   if (!fresh || fresh.mode !== "AI") return;
 
-  const history = getRecentHistory(convo.id, 20);
+  const history = await getRecentHistory(convo.id, 20);
 
   console.log(`[bot] llamando LLM con ${history.length} mensajes...`);
   const startedAt = Date.now();
@@ -82,7 +82,7 @@ async function handleIncoming(sock: WASocket, msg: WAMessage): Promise<void> {
   }
   console.log(`[bot] LLM respondió en ${Date.now() - startedAt}ms`);
 
-  insertMessage(convo.id, "assistant", reply);
+  await insertMessage(convo.id, "assistant", reply);
 
   await sock.sendMessage(remoteJid, { text: reply });
   console.log(`[bot] → Enviado a ${phone}`);

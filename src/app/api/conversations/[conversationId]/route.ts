@@ -13,11 +13,11 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: "id inválido" }, { status: 400 });
   }
 
-  const conversation = getConversationById(id);
+  const conversation = await getConversationById(id);
   if (!conversation) {
     return NextResponse.json({ error: "conversación no encontrada" }, { status: 404 });
   }
 
-  deleteConversation(id);
+  await deleteConversation(id);
   return NextResponse.json({ ok: true });
 }

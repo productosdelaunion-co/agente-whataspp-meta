@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { getConnectionState } from "@/lib/db";
 
 export async function GET() {
-  const state = getConnectionState();
+  const state = await getConnectionState();
 
   // Defensivo: por race conditions a veces el bot tiene qr_string seteado
   // pero status='connecting'. Si solo miramos status, el frontend nunca ve el QR.

@@ -67,9 +67,9 @@ export async function start(): Promise<void> {
       console.warn("[bot] No se pudo obtener la última versión de Baileys:", err);
     }
 
-    const current = getConnectionState();
+    const current = await getConnectionState();
     if (current.status === "disconnected") {
-      setConnectionState({ status: "connecting" });
+      await setConnectionState({ status: "connecting" });
     }
 
     const sock = makeWASocket({
@@ -88,42 +88,44 @@ export async function start(): Promise<void> {
     sock.ev.on("connection.update", (update) => {
       const { connection, lastDisconnect, qr } = update;
 
-      if (qr) {
-        console.log("[bot] QR recibido — escanear desde el dashboard en localhost:3000");
-        setConnectionState({ status: "qr", qr_string: qr, phone: null });
-        qrcodeTerminal.generate(qr, { small: true });
-      }
-
-      if (connection === "connecting") {
-        const cur = getConnectionState();
-        if (cur.status === "disconnected") {
-          setConnectionState({ status: "connecting" });
-        }
-      }
-
-      if (connection === "open") {
-        const jid = sock.user?.id ?? "";
-        const phone = jid.split(":")[0]?.split("@")[0] || null;
-        console.log(`[bot] Conectado como ${phone ?? "desconocido"}`);
-        setConnectionState({ status: "connected", qr_string: null, phone });
-      }
-
-      if (connection === "close") {
-        const statusCode = (
-          lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
-        )?.output?.statusCode;
-        console.log(`[bot] Conexión cerrada, code=${statusCode ?? "desconocido"}`);
-
-        if (statusCode === DisconnectReason.loggedOut) {
-          console.log("[bot] Sesión cerrada desde el teléfono — se requiere nuevo QR");
-          setConnectionState({ status: "disconnected", qr_string: null, phone: null });
-          return;
+      void (async () => {
+        if (qr) {
+          console.log("[bot] QR recibido — escanear desde el dashboard en localhost:3000");
+          await setConnectionState({ status: "qr", qr_string: qr, phone: null });
+          qrcodeTerminal.generate(qr, { small: true });
         }
 
-        // Cualquier otro code: no tocamos el estado en DB (puede seguir
-        // mostrando "connected" mientras reconectamos transparentemente).
-        scheduleReconnect(statusCode);
-      }
+        if (connection === "connecting") {
+          const cur = await getConnectionState();
+          if (cur.status === "disconnected") {
+            await setConnectionState({ status: "connecting" });
+          }
+        }
+
+        if (connection === "open") {
+          const jid = sock.user?.id ?? "";
+          const phone = jid.split(":")[0]?.split("@")[0] || null;
+          console.log(`[bot] Conectado como ${phone ?? "desconocido"}`);
+          await setConnectionState({ status: "connected", qr_string: null, phone });
+        }
+
+        if (connection === "close") {
+          const statusCode = (
+            lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
+          )?.output?.statusCode;
+          console.log(`[bot] Conexión cerrada, code=${statusCode ?? "desconocido"}`);
+
+          if (statusCode === DisconnectReason.loggedOut) {
+            console.log("[bot] Sesión cerrada desde el teléfono — se requiere nuevo QR");
+            await setConnectionState({ status: "disconnected", qr_string: null, phone: null });
+            return;
+          }
+
+          // Cualquier otro code: no tocamos el estado en DB (puede seguir
+          // mostrando "connected" mientras reconectamos transparentemente).
+          scheduleReconnect(statusCode);
+        }
+      })();
     });
 
     registerMessageHandler(sock);

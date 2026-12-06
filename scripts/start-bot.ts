@@ -11,12 +11,12 @@ async function processOutbox(): Promise<void> {
   const sock = getSock();
   if (!sock) return;
 
-  const pending = getPendingOutbox(20);
+  const pending = await getPendingOutbox(20);
   for (const item of pending) {
     try {
       const jid = `${item.phone}@s.whatsapp.net`;
       await sock.sendMessage(jid, { text: item.content });
-      markOutboxSent(item.id);
+      await markOutboxSent(item.id);
       console.log(`[bot] → Outbox enviado a ${item.phone}`);
     } catch (err) {
       console.error(`[bot] Error enviando outbox id=${item.id}:`, err);

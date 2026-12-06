@@ -1,7 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getOrCreateConversation, insertMessage, getRecentHistory, getConversationById } from "./db";
+import { getOrCreateConversation, insertMessage, getRecentHistory, setConnectionState } from "./db";
 import { generateReply } from "./llm";
-import { setConnectionState } from "./db";
 import { sendMetaTextMessage } from "./meta-client";
 
 export interface MetaInboundMessage {
@@ -50,8 +49,6 @@ export function extractTextMessagesFromPayload(payload: MetaWebhookPayload): Met
       if (change.field !== "messages") continue;
       const value = change.value;
       const phoneNumberId = value?.metadata?.phone_number_id ?? "";
-      const contacts = value?.contacts ?? [];
-      const profileName = contacts[0]?.profile?.name ?? null;
 
       for (const message of value?.messages ?? []) {
         if (message.type !== "text") continue;
@@ -64,14 +61,6 @@ export function extractTextMessagesFromPayload(payload: MetaWebhookPayload): Met
           timestamp: message.timestamp ?? "",
           phoneNumberId,
         });
-
-        if (profileName) {
-          const conversation = getOrCreateConversation(message.from ?? "", profileName);
-          const current = getConversationById(conversation.id);
-          if (current) {
-            // keep name in sync for future lookups
-          }
-        }
       }
     }
   }
@@ -80,13 +69,13 @@ export function extractTextMessagesFromPayload(payload: MetaWebhookPayload): Met
 }
 
 export async function handleMetaInboundMessage(message: MetaInboundMessage): Promise<void> {
-  setConnectionState({ status: "connected", phone: message.phoneNumberId });
+  await setConnectionState({ status: "connected", phone: message.phoneNumberId });
 
-  const conversation = getOrCreateConversation(message.from, message.from);
+  const conversation = await getOrCreateConversation(message.from, message.from);
   const conversationId = conversation.id;
-  insertMessage(conversationId, "user", message.text);
+  await insertMessage(conversationId, "user", message.text);
 
-  const history = getRecentHistory(conversationId, 20);
+  const history = await getRecentHistory(conversationId, 20);
   const mode = conversation.mode;
 
   if (mode === "HUMAN") {
@@ -94,7 +83,7 @@ export async function handleMetaInboundMessage(message: MetaInboundMessage): Pro
   }
 
   const reply = await generateReply(history);
-  insertMessage(conversationId, "assistant", reply);
+  await insertMessage(conversationId, "assistant", reply);
   await sendMetaTextMessage(message.from, reply);
 }
 

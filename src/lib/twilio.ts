@@ -48,19 +48,19 @@ export function parseTwilioInboundMessage(params: Record<string, string>): Twili
 }
 
 export async function handleTwilioInboundMessage(message: TwilioInboundMessage): Promise<void> {
-  setConnectionState({ status: "connected", phone: message.to });
+  await setConnectionState({ status: "connected", phone: message.to });
 
-  const conversation = getOrCreateConversation(message.from, message.profileName ?? message.from);
+  const conversation = await getOrCreateConversation(message.from, message.profileName ?? message.from);
   const conversationId = conversation.id;
-  insertMessage(conversationId, "user", message.text);
+  await insertMessage(conversationId, "user", message.text);
 
-  const history = getRecentHistory(conversationId, 20);
+  const history = await getRecentHistory(conversationId, 20);
 
   if (conversation.mode === "HUMAN") {
     return;
   }
 
   const reply = await generateReply(history);
-  insertMessage(conversationId, "assistant", reply);
+  await insertMessage(conversationId, "assistant", reply);
   await sendTwilioTextMessage(message.from, reply);
 }
