@@ -3,6 +3,7 @@ import { getOrCreateConversation, insertMessage, getRecentHistory, setConnection
 import { generateReply } from "./llm";
 import { sendTwilioTextMessage } from "./twilio-client";
 import { handleIncomingAttachment } from "./attachments";
+import { notifyNewMessage } from "./push";
 
 export interface TwilioInboundMessage {
   from: string;
@@ -64,14 +65,17 @@ export async function handleTwilioInboundMessage(message: TwilioInboundMessage):
   const conversationId = conversation.id;
 
   const isImage = Boolean(message.mediaUrl && message.mediaContentType?.startsWith("image/"));
+  const notifyTitle = conversation.name || message.from;
 
   if (isImage) {
     await insertMessage(conversationId, "user", message.text || "[imagen adjunta]");
+    await notifyNewMessage(notifyTitle, message.text || "📎 Envió una imagen");
     await handleIncomingAttachment(conversationId, message.from, message.mediaUrl!, message.mediaContentType!);
     return;
   }
 
   await insertMessage(conversationId, "user", message.text);
+  await notifyNewMessage(notifyTitle, message.text);
 
   const history = await getRecentHistory(conversationId, 20);
 

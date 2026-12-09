@@ -99,6 +99,14 @@ function ensureSchema(): Promise<void> {
 
       CREATE INDEX IF NOT EXISTS idx_attachments_conv ON attachments(conversation_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_attachments_pending ON attachments(review_status) WHERE review_status = 'pending';
+
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id SERIAL PRIMARY KEY,
+        endpoint TEXT UNIQUE NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
+      );
     `.simple().then(() => undefined);
   }
   return ready;
@@ -528,6 +536,37 @@ export async function deleteConversation(id: number): Promise<void> {
     await tx`DELETE FROM outbox WHERE conversation_id = ${id} AND sent = 0`;
     await tx`DELETE FROM conversations WHERE id = ${id}`;
   });
+}
+
+export interface PushSubscriptionRow {
+  id: number;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  created_at: number;
+}
+
+export async function addPushSubscription(
+  endpoint: string,
+  p256dh: string,
+  auth: string
+): Promise<void> {
+  await ensureSchema();
+  await sql`
+    INSERT INTO push_subscriptions (endpoint, p256dh, auth)
+    VALUES (${endpoint}, ${p256dh}, ${auth})
+    ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth
+  `;
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM push_subscriptions WHERE endpoint = ${endpoint}`;
+}
+
+export async function getPushSubscriptions(): Promise<PushSubscriptionRow[]> {
+  await ensureSchema();
+  return sql<PushSubscriptionRow[]>`SELECT * FROM push_subscriptions`;
 }
 
 export default sql;
