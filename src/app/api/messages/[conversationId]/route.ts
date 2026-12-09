@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getConversationById, getMessages, insertMessage, enqueueOutbox } from "@/lib/db";
+import { getConversationById, getMessages, insertMessage } from "@/lib/db";
+import { sendTwilioTextMessage } from "@/lib/twilio-client";
 
 interface Ctx {
   params: Promise<{ conversationId: string }>;
@@ -35,13 +36,24 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const body = await req.json().catch(() => null);
   const content = typeof body?.content === "string" ? body.content.trim() : "";
+  const mediaUrl = typeof body?.mediaUrl === "string" ? body.mediaUrl : null;
+  const mediaContentType = typeof body?.mediaContentType === "string" ? body.mediaContentType : null;
 
-  if (!content) {
-    return NextResponse.json({ error: "content requerido" }, { status: 400 });
+  if (!content && !mediaUrl) {
+    return NextResponse.json({ error: "content o archivo requerido" }, { status: 400 });
   }
 
-  const message = await insertMessage(id, "human", content);
-  await enqueueOutbox(id, conversation.phone, content);
+  const message = await insertMessage(id, "human", content, mediaUrl, mediaContentType);
+
+  try {
+    await sendTwilioTextMessage(conversation.phone, content, mediaUrl ?? undefined);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      { error: `mensaje guardado pero no se pudo enviar por WhatsApp: ${detail}`, messageId: message.id },
+      { status: 502 }
+    );
+  }
 
   return NextResponse.json({ ok: true, messageId: message.id });
 }

@@ -35,6 +35,8 @@ interface MessageItem {
   conversation_id: number;
   role: "user" | "assistant" | "human";
   content: string;
+  media_url: string | null;
+  media_content_type: string | null;
   created_at: number;
 }
 

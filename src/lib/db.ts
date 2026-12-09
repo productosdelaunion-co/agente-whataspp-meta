@@ -34,6 +34,10 @@ function ensureSchema(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_messages_conv
         ON messages(conversation_id, created_at);
 
+      ALTER TABLE messages
+        ADD COLUMN IF NOT EXISTS media_url TEXT,
+        ADD COLUMN IF NOT EXISTS media_content_type TEXT;
+
       CREATE TABLE IF NOT EXISTS connection_state (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         status TEXT CHECK(status IN ('disconnected','qr','connecting','connected'))
@@ -176,6 +180,8 @@ export interface Message {
   conversation_id: number;
   role: MessageRole;
   content: string;
+  media_url: string | null;
+  media_content_type: string | null;
   created_at: number;
 }
 
@@ -232,14 +238,17 @@ export async function getConversationById(id: number): Promise<Conversation | nu
 export async function insertMessage(
   conversationId: number,
   role: MessageRole,
-  content: string
+  content: string,
+  mediaUrl: string | null = null,
+  mediaContentType: string | null = null
 ): Promise<Message> {
   await ensureSchema();
 
   return sql.begin(async (tx) => {
     const [message] = await tx<
       Message[]
-    >`INSERT INTO messages (conversation_id, role, content) VALUES (${conversationId}, ${role}, ${content}) RETURNING *`;
+    >`INSERT INTO messages (conversation_id, role, content, media_url, media_content_type)
+      VALUES (${conversationId}, ${role}, ${content}, ${mediaUrl}, ${mediaContentType}) RETURNING *`;
 
     await tx`UPDATE conversations SET last_message_at = extract(epoch from now())::bigint WHERE id = ${conversationId}`;
 

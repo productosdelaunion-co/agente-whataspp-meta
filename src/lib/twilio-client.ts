@@ -1,4 +1,8 @@
-export async function sendTwilioTextMessage(to: string, body: string): Promise<void> {
+export async function sendTwilioTextMessage(
+  to: string,
+  body: string,
+  mediaUrl?: string
+): Promise<void> {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const fromNumber = process.env.TWILIO_WHATSAPP_NUMBER;
@@ -15,8 +19,9 @@ export async function sendTwilioTextMessage(to: string, body: string): Promise<v
   const params = new URLSearchParams({
     From: fromNumber,
     To: `whatsapp:${to}`,
-    Body: body,
   });
+  if (body) params.set("Body", body);
+  if (mediaUrl) params.set("MediaUrl", mediaUrl);
 
   const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
     method: "POST",

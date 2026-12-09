@@ -10,8 +10,12 @@ interface MessageItem {
   id: number;
   role: "user" | "assistant" | "human";
   content: string;
+  media_url: string | null;
+  media_content_type: string | null;
   created_at: number;
 }
+
+const MAX_FILE_SIZE = 16 * 1024 * 1024;
 
 interface ConversationData {
   id: number;
@@ -41,8 +45,16 @@ export default function ConversationPanel({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [pendingFile, setPendingFile] = useState<{
+    url: string;
+    contentType: string;
+    name: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastMessageIdRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
@@ -58,20 +70,60 @@ export default function ConversationPanel({
 
   async function handleSend() {
     const content = text.trim();
-    if (!content || sending) return;
+    if ((!content && !pendingFile) || sending) return;
     setSending(true);
+    setError(null);
     try {
       const res = await fetch(`/api/messages/${conversation.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({
+          content,
+          mediaUrl: pendingFile?.url,
+          mediaContentType: pendingFile?.contentType,
+        }),
       });
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         setText("");
+        setPendingFile(null);
         onMessageSent();
+      } else {
+        setError(data?.error || "No se pudo enviar el mensaje.");
       }
+    } catch {
+      setError("No se pudo enviar el mensaje.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (file.size > MAX_FILE_SIZE) {
+      setError("El archivo supera el límite de 16 MB.");
+      return;
+    }
+
+    setError(null);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.url) {
+        setPendingFile({ url: data.url, contentType: data.contentType, name: file.name });
+      } else {
+        setError(data?.error || "No se pudo subir el archivo.");
+      }
+    } catch {
+      setError("No se pudo subir el archivo.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -123,7 +175,14 @@ export default function ConversationPanel({
       <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-4">
         <div className="flex flex-col gap-3">
           {messages.map((m) => (
-            <MessageBubble key={m.id} role={m.role} content={m.content} createdAt={m.created_at} />
+            <MessageBubble
+              key={m.id}
+              role={m.role}
+              content={m.content}
+              mediaUrl={m.media_url}
+              mediaContentType={m.media_content_type}
+              createdAt={m.created_at}
+            />
           ))}
           <div ref={bottomRef} />
         </div>
@@ -135,23 +194,52 @@ export default function ConversationPanel({
             El bot responde automáticamente. Cambiá a modo Humano para escribir.
           </p>
         ) : (
-          <div className="flex gap-2">
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSend();
-              }}
-              placeholder="Escribí un mensaje..."
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
-            />
-            <button
-              onClick={handleSend}
-              disabled={sending || !text.trim()}
-              className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
-            >
-              Enviar
-            </button>
+          <div className="flex flex-col gap-2">
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            {pendingFile && (
+              <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-800">
+                <span className="truncate">📎 {pendingFile.name}</span>
+                <button
+                  onClick={() => setPendingFile(null)}
+                  className="ml-auto text-amber-600 hover:text-amber-900"
+                  aria-label="Quitar archivo"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                onChange={handleFileSelected}
+                className="hidden"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                title="Adjuntar archivo"
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                {uploading ? "..." : "📎"}
+              </button>
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSend();
+                }}
+                placeholder="Escribí un mensaje..."
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+              />
+              <button
+                onClick={handleSend}
+                disabled={sending || uploading || (!text.trim() && !pendingFile)}
+                className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                Enviar
+              </button>
+            </div>
           </div>
         )}
       </div>
