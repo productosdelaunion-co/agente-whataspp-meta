@@ -276,6 +276,15 @@ export async function getRecentHistory(conversationId: number, limit = 20): Prom
   return getMessages(conversationId, limit);
 }
 
+export async function getLastInboundMessageAt(conversationId: number): Promise<number | null> {
+  await ensureSchema();
+  const [row] = await sql<
+    { created_at: number }[]
+  >`SELECT created_at FROM messages WHERE conversation_id = ${conversationId} AND role = 'user'
+    ORDER BY created_at DESC LIMIT 1`;
+  return row?.created_at ?? null;
+}
+
 export async function setMode(conversationId: number, mode: ConversationMode): Promise<void> {
   await ensureSchema();
   await sql`UPDATE conversations SET mode = ${mode} WHERE id = ${conversationId}`;

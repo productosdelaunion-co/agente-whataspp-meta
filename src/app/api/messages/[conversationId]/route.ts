@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getConversationById, getMessages, insertMessage } from "@/lib/db";
+import { getConversationById, getLastInboundMessageAt, getMessages, insertMessage } from "@/lib/db";
 import { sendTwilioTextMessage } from "@/lib/twilio-client";
 
 interface Ctx {
   params: Promise<{ conversationId: string }>;
 }
+
+const WINDOW_SECONDS = 24 * 60 * 60;
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   const { conversationId } = await params;
@@ -18,7 +20,9 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const limit = limitParam ? Number(limitParam) : 50;
 
   const messages = await getMessages(id, limit);
-  return NextResponse.json({ messages });
+  const lastInboundAt = await getLastInboundMessageAt(id);
+  const withinWindow = lastInboundAt !== null && Math.floor(Date.now() / 1000) - lastInboundAt < WINDOW_SECONDS;
+  return NextResponse.json({ messages, withinWindow });
 }
 
 export async function POST(req: NextRequest, { params }: Ctx) {

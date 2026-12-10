@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import MessageBubble from "./MessageBubble";
 import ModeToggle from "./ModeToggle";
 import StageSelector from "./StageSelector";
+import TemplateSender from "./TemplateSender";
 import type { ConversationStage } from "@/lib/stages";
 
 interface MessageItem {
@@ -28,6 +29,7 @@ interface ConversationData {
 interface ConversationPanelProps {
   conversation: ConversationData;
   messages: MessageItem[];
+  withinWindow: boolean;
   onModeChanged: (id: number, mode: "AI" | "HUMAN") => void;
   onStageChanged: (id: number, stage: ConversationStage) => void;
   onDeleted: (id: number) => void;
@@ -37,6 +39,7 @@ interface ConversationPanelProps {
 export default function ConversationPanel({
   conversation,
   messages,
+  withinWindow,
   onModeChanged,
   onStageChanged,
   onDeleted,
@@ -193,6 +196,12 @@ export default function ConversationPanel({
           <p className="text-center text-sm text-gray-400">
             El bot responde automáticamente. Cambiá a modo Humano para escribir.
           </p>
+        ) : !withinWindow ? (
+          <TemplateSender
+            conversationId={conversation.id}
+            defaultName={conversation.name ?? ""}
+            onSent={onMessageSent}
+          />
         ) : (
           <div className="flex flex-col gap-2">
             {error && <p className="text-sm text-red-600">{error}</p>}

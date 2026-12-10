@@ -45,6 +45,7 @@ export default function ConnectionGate() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [withinWindow, setWithinWindow] = useState(true);
   const [view, setView] = useState<"list" | "board">("list");
   const [pendingConversationIds, setPendingConversationIds] = useState<Set<number>>(new Set());
 
@@ -73,6 +74,7 @@ export default function ConnectionGate() {
       const res = await fetch(`/api/messages/${id}`);
       const data = await res.json();
       setMessages(data.messages ?? []);
+      setWithinWindow(data.withinWindow ?? true);
     } catch {
       // noop
     }
@@ -141,6 +143,7 @@ export default function ConnectionGate() {
     if (selectedId === id) {
       setSelectedId(null);
       setMessages([]);
+      setWithinWindow(true);
     }
   }
 
@@ -149,6 +152,7 @@ export default function ConnectionGate() {
     setConversations([]);
     setSelectedId(null);
     setMessages([]);
+    setWithinWindow(true);
   }
 
   return (
@@ -201,6 +205,7 @@ export default function ConnectionGate() {
               <ConversationPanel
                 conversation={selectedConversation}
                 messages={messages}
+                withinWindow={withinWindow}
                 onModeChanged={handleModeChanged}
                 onStageChanged={handleStageChanged}
                 onDeleted={handleDeleted}
