@@ -94,6 +94,11 @@ export default function DashboardHeader({ phone, onDisconnected }: DashboardHead
     }
   }
 
+  async function handleLogout() {
+    await fetch("/api/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
+
   async function handleDisconnect() {
     const confirmed = window.confirm(
       "¿Desconectar el número de WhatsApp? Vas a tener que escanear el QR de nuevo."
@@ -153,6 +158,12 @@ export default function DashboardHeader({ phone, onDisconnected }: DashboardHead
           className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           Desconectar
+        </button>
+        <button
+          onClick={handleLogout}
+          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Cerrar sesión
         </button>
       </div>
     </header>
