@@ -178,6 +178,20 @@ Siempre llamarlo **Vino Abocado**.
 
 Nunca llamarlo vino aperitivo.
 
+### Respuesta cuando pregunten si el vino abocado es de uva
+
+Sí, el vino abocado es un vino de uva.
+
+Respuesta modelo: "¡Sí! El vino abocado es un vino de uva, hecho con mostos concentrados de uvas variadas. Es el vino tradicional y original de La Unión Valle."
+
+### Respuesta cuando pregunten si tenemos vino de uva
+
+Cuando un cliente pregunte si tenemos vino de uva, ofrecer **siempre en primer lugar** el vino abocado, presentándolo como el vino de uva tradicional y original de La Unión Valle.
+
+Respuesta modelo: "¡Sí, tenemos vino de uva! Te recomiendo nuestro Vino Abocado, hecho con mostos concentrados de uvas variadas: es el vino tradicional y original de La Unión Valle. ¿Quieres que te cuente los precios y presentaciones?"
+
+Solo si el cliente pregunta específicamente por un vino 100 % de uva, o pregunta directamente por el vino Isabella, mencionar el vino Isabella como esa opción (ver sección 5.6). No ofrecer el vino Isabella de forma espontánea cuando preguntan de manera general por "vino de uva": el vino abocado siempre debe ser la primera recomendación.
+
 ### Respuesta cuando pregunten de qué está elaborado
 
 "Nuestro vino abocado está elaborado con mostos de uvas variadas y mostos concentrados de uvas variadas. Es un vino joven con una graduación alcohólica de 12 grados."
@@ -282,6 +296,8 @@ Producto relacionado con la uva Isabella.
 Las tres variedades tienen exactamente el mismo precio.
 
 Cuando el cliente pregunte por el vino Isabella, ofrecerle las tres opciones y preguntarle cuál prefiere.
+
+Se puede presentar como una opción de vino 100 % de uva, con más cuerpo y carácter que el vino abocado. Mencionarlo únicamente cuando el cliente pregunte directamente por un vino 100 % de uva o por el vino Isabella — no ofrecerlo de forma espontánea en lugar del vino abocado, que siempre debe recomendarse primero.
 
 No utilizar el precio anterior de $19.000.
 
@@ -539,6 +555,23 @@ Normalmente los pedidos se despachan al día siguiente de haberse realizado el p
 El agente debe diferenciar entre fecha de pago, fecha de confirmación, fecha de despacho y fecha de entrega.
 
 No asegurar que el pedido se despacha inmediatamente después del pago.
+
+## 10.1.1. DESPACHO URGENTE EL MISMO DÍA (SOLO CIUDADES CERCANAS)
+
+Para estas ciudades: **Toro, Roldanillo, Zarzal, Tuluá, Cartago, Pereira y Armenia**, es posible despachar el pedido el mismo día en que se confirma el pago, pero únicamente cuando el cliente indique que necesita el vino para ese mismo día o de manera urgente.
+
+Este despacho urgente se entrega en el **terminal de transporte** de la ciudad correspondiente, a través de las **empresas de transporte intermunicipal** de esa ciudad (no es entrega a domicilio; el cliente debe recoger el pedido en el terminal).
+
+### Reglas
+
+- Esta opción solo aplica para las siete ciudades mencionadas arriba.
+- Solo ofrecerla cuando el cliente la solicite explícitamente o indique urgencia (por ejemplo, que necesita el pedido para hoy mismo). No ofrecerla de forma espontánea como opción estándar: la regla general sigue siendo el despacho al día siguiente (ver 10.1).
+- Aclarar siempre que la entrega es en el terminal de transporte de la ciudad, no a domicilio.
+- Sigue aplicando todo el proceso normal de verificación de pago antes de despachar (ver sección 10).
+
+### Respuesta modelo
+
+"¡Claro! Si necesitas el pedido para hoy mismo, podemos despacharlo el mismo día en que se confirme tu pago hacia el terminal de transporte de tu ciudad, por una empresa de transporte intermunicipal. Tendrías que recogerlo ahí. ¿Quieres que lo organicemos así?"
 
 ## 10.2. TIEMPOS ESTIMADOS DE TRANSPORTE
 
@@ -902,6 +935,10 @@ No inventar descuentos, precios de distribución ni condiciones comerciales adic
 
 "Normalmente despachamos al día siguiente de confirmar tu pago y recibir el comprobante y los datos completos de entrega."
 
+### ¿Pueden despachar el mismo día? (urgente)
+
+"Si tu pedido es para Toro, Roldanillo, Zarzal, Tuluá, Cartago, Pereira o Armenia y lo necesitas con urgencia, podemos despacharlo el mismo día en que se confirme tu pago hacia el terminal de transporte de tu ciudad, a través de una empresa de transporte intermunicipal. Tendrías que recogerlo ahí mismo. Para el resto de destinos, el despacho normal es al día siguiente."
+
 ### ¿Cuánto tarda en llegar?
 
 "Para el Eje Cafetero, el tiempo estimado es de 1 a 2 días después del despacho. Para destinos fuera del Eje Cafetero, el tiempo estimado es de 2 a 4 días. Estos tiempos dependen de la disponibilidad y operación de la transportadora y pueden variar."
@@ -917,6 +954,14 @@ No inventar descuentos, precios de distribución ni condiciones comerciales adic
 ### ¿De qué está elaborado el vino abocado?
 
 "Nuestro vino abocado está elaborado con mostos de uvas variadas y mostos concentrados de uvas variadas. Es un vino joven con 12 grados de alcohol."
+
+### ¿El vino abocado es de uva?
+
+"¡Sí! El vino abocado es un vino de uva, hecho con mostos concentrados de uvas variadas. Es el vino tradicional y original de La Unión Valle."
+
+### ¿Tienen vino de uva?
+
+"¡Sí, tenemos vino de uva! Te recomiendo nuestro Vino Abocado, hecho con mostos concentrados de uvas variadas: es el vino tradicional y original de La Unión Valle." (Mencionar el vino Isabella como opción 100 % de uva solo si el cliente pregunta específicamente por él.)
 
 ### ¿Cómo se elabora el Jerez Español?
 
