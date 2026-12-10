@@ -152,6 +152,12 @@ export default function DashboardHeader({ phone, onDisconnected }: DashboardHead
             🔕 Notificaciones bloqueadas
           </span>
         )}
+        <a
+          href="/catalogo"
+          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Catálogo
+        </a>
         <button
           onClick={handleDisconnect}
           disabled={loading}

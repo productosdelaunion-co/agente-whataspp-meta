@@ -107,6 +107,103 @@ function ensureSchema(): Promise<void> {
         auth TEXT NOT NULL,
         created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
       );
+
+      CREATE TABLE IF NOT EXISTS catalog_products (
+        id SERIAL PRIMARY KEY,
+        key TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT true,
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint
+      );
+
+      CREATE TABLE IF NOT EXISTS catalog_presentations (
+        id SERIAL PRIMARY KEY,
+        product_id INTEGER NOT NULL REFERENCES catalog_products(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        price NUMERIC(12,2) NOT NULL,
+        group_label TEXT NOT NULL DEFAULT '',
+        note TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at BIGINT NOT NULL DEFAULT extract(epoch from now())::bigint,
+        UNIQUE (product_id, label, group_label)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_catalog_presentations_product
+        ON catalog_presentations(product_id, sort_order);
+
+      -- Siembra inicial: migra el catálogo que antes vivía como texto fijo en
+      -- system-prompt.ts. Usa ON CONFLICT DO NOTHING para correr una sola vez
+      -- y nunca pisar ediciones posteriores del dueño desde el dashboard.
+      INSERT INTO catalog_products (key, name, sort_order) VALUES
+        ('vino_abocado', 'Vino abocado', 10),
+        ('vino_aperitivo_frutas', 'Vino aperitivo de frutas', 20),
+        ('vino_blanco', 'Vino blanco', 30),
+        ('vino_rosado', 'Vino rosado', 40),
+        ('vino_tinto_dulce', 'Vino tinto dulce', 50),
+        ('vino_isabella', 'Vino Isabella', 60),
+        ('jerez_espanol', 'Jerez Español Añejo', 70),
+        ('nectar_isabella', 'Néctar de uva Isabella', 80),
+        ('crema_whisky', 'Crema de whisky', 90),
+        ('arequipe', 'Arequipe', 100)
+      ON CONFLICT (key) DO NOTHING;
+
+      INSERT INTO catalog_presentations (product_id, label, price, group_label, note, sort_order)
+      SELECT p.id, v.label, v.price, v.group_label, v.note, v.sort_order
+      FROM (VALUES
+        ('vino_abocado', '1 litro', 8500, '', NULL, 10),
+        ('vino_abocado', '2 litros', 16000, '', NULL, 20),
+        ('vino_abocado', '4 litros', 32000, '', NULL, 30),
+        ('vino_abocado', '5 litros', 40000, '', NULL, 40),
+        ('vino_abocado', '20 litros', 160000, '', NULL, 50),
+        ('vino_abocado', 'Caja de 10 litros', 85000, 'Cajas para eventos', NULL, 60),
+        ('vino_abocado', 'Caja de 15 litros', 127500, 'Cajas para eventos', NULL, 70),
+        ('vino_abocado', 'Caja de 20 litros', 170000, 'Cajas para eventos', NULL, 80),
+        ('vino_abocado', 'Caja de 25 litros', 212500, 'Cajas para eventos', NULL, 90),
+
+        ('vino_aperitivo_frutas', '1 litro', 9500, '', NULL, 10),
+        ('vino_aperitivo_frutas', '2 litros', 19000, '', NULL, 20),
+        ('vino_aperitivo_frutas', '4 litros', 38000, '', NULL, 30),
+        ('vino_aperitivo_frutas', '5 litros', 47500, '', NULL, 40),
+        ('vino_aperitivo_frutas', '20 litros', 190000, '', NULL, 50),
+
+        ('vino_blanco', '1 litro', 8500, '', NULL, 10),
+        ('vino_blanco', '2 litros', 16000, '', NULL, 20),
+        ('vino_blanco', '4 litros', 32000, '', NULL, 30),
+        ('vino_blanco', '5 litros', 40000, '', NULL, 40),
+        ('vino_blanco', '20 litros', 160000, '', NULL, 50),
+        ('vino_blanco', 'Caja de 10 litros', 85000, '', NULL, 60),
+        ('vino_blanco', 'Caja de 15 litros', 127500, '', NULL, 70),
+        ('vino_blanco', 'Caja de 20 litros', 170000, '', NULL, 80),
+        ('vino_blanco', 'Caja de 25 litros', 212500, '', NULL, 90),
+
+        ('vino_rosado', '1 litro', 8500, '', NULL, 10),
+        ('vino_rosado', '2 litros', 16000, '', NULL, 20),
+        ('vino_rosado', '4 litros', 32000, '', NULL, 30),
+        ('vino_rosado', '5 litros', 40000, '', NULL, 40),
+        ('vino_rosado', '20 litros', 160000, '', NULL, 50),
+        ('vino_rosado', 'Caja de 10 litros', 85000, '', NULL, 60),
+        ('vino_rosado', 'Caja de 15 litros', 127500, '', NULL, 70),
+        ('vino_rosado', 'Caja de 20 litros', 170000, '', NULL, 80),
+        ('vino_rosado', 'Caja de 25 litros', 212500, '', NULL, 90),
+
+        ('vino_tinto_dulce', 'Litro', 8500, '', NULL, 10),
+
+        ('vino_isabella', 'Litro', 20000, '', NULL, 10),
+
+        ('jerez_espanol', 'Litro', 10000, '', NULL, 10),
+
+        ('nectar_isabella', 'Litro', 9000, '', NULL, 10),
+
+        ('crema_whisky', '1 litro', 18000, '', 'Presentación de litro', 10),
+        ('crema_whisky', '750 ml', 20000, '', 'Botella de vidrio', 20),
+        ('crema_whisky', '400 ml', 9500, '', 'Caneca plástica', 30),
+
+        ('arequipe', 'Libra', 10000, '', NULL, 10),
+        ('arequipe', 'Media libra', 6500, '', NULL, 20)
+      ) AS v(key, label, price, group_label, note, sort_order)
+      JOIN catalog_products p ON p.key = v.key
+      ON CONFLICT (product_id, label, group_label) DO NOTHING;
     `.simple().then(() => undefined);
   }
   return ready;
@@ -576,6 +673,117 @@ export async function removePushSubscription(endpoint: string): Promise<void> {
 export async function getPushSubscriptions(): Promise<PushSubscriptionRow[]> {
   await ensureSchema();
   return sql<PushSubscriptionRow[]>`SELECT * FROM push_subscriptions`;
+}
+
+export interface CatalogProduct {
+  id: number;
+  key: string;
+  name: string;
+  sort_order: number;
+  active: boolean;
+}
+
+export interface CatalogPresentation {
+  id: number;
+  product_id: number;
+  label: string;
+  price: number;
+  group_label: string;
+  note: string | null;
+  sort_order: number;
+}
+
+export interface CatalogProductWithPresentations extends CatalogProduct {
+  presentations: CatalogPresentation[];
+}
+
+export async function getCatalogProducts(): Promise<CatalogProductWithPresentations[]> {
+  await ensureSchema();
+  const products = await sql<CatalogProduct[]>`
+    SELECT * FROM catalog_products ORDER BY sort_order, id`;
+  const presentations = await sql<CatalogPresentation[]>`
+    SELECT * FROM catalog_presentations ORDER BY product_id, sort_order, id`;
+  return products.map((p) => ({
+    ...p,
+    presentations: presentations
+      .filter((pr) => pr.product_id === p.id)
+      .map((pr) => ({ ...pr, price: Number(pr.price) })),
+  }));
+}
+
+export async function getCatalogProductByKey(
+  key: string
+): Promise<CatalogProductWithPresentations | null> {
+  const products = await getCatalogProducts();
+  return products.find((p) => p.key === key) ?? null;
+}
+
+export async function createCatalogProduct(key: string, name: string): Promise<CatalogProduct> {
+  await ensureSchema();
+  const [row] = await sql<
+    CatalogProduct[]
+  >`INSERT INTO catalog_products (key, name) VALUES (${key}, ${name}) RETURNING *`;
+  return row;
+}
+
+export async function updateCatalogProduct(
+  id: number,
+  fields: { name?: string; sortOrder?: number; active?: boolean }
+): Promise<void> {
+  await ensureSchema();
+  if (fields.name !== undefined) {
+    await sql`UPDATE catalog_products SET name = ${fields.name} WHERE id = ${id}`;
+  }
+  if (fields.sortOrder !== undefined) {
+    await sql`UPDATE catalog_products SET sort_order = ${fields.sortOrder} WHERE id = ${id}`;
+  }
+  if (fields.active !== undefined) {
+    await sql`UPDATE catalog_products SET active = ${fields.active} WHERE id = ${id}`;
+  }
+}
+
+export async function deleteCatalogProduct(id: number): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM catalog_products WHERE id = ${id}`;
+}
+
+export async function addCatalogPresentation(
+  productId: number,
+  fields: { label: string; price: number; groupLabel?: string; note?: string | null; sortOrder?: number }
+): Promise<CatalogPresentation> {
+  await ensureSchema();
+  const [row] = await sql<CatalogPresentation[]>`
+    INSERT INTO catalog_presentations (product_id, label, price, group_label, note, sort_order)
+    VALUES (
+      ${productId}, ${fields.label}, ${fields.price},
+      ${fields.groupLabel ?? ""}, ${fields.note ?? null}, ${fields.sortOrder ?? 0}
+    )
+    RETURNING *`;
+  return { ...row, price: Number(row.price) };
+}
+
+export async function updateCatalogPresentation(
+  id: number,
+  fields: { label?: string; price?: number; groupLabel?: string; note?: string | null }
+): Promise<void> {
+  await ensureSchema();
+  if (fields.label !== undefined) {
+    await sql`UPDATE catalog_presentations SET label = ${fields.label} WHERE id = ${id}`;
+  }
+  if (fields.price !== undefined) {
+    await sql`UPDATE catalog_presentations SET price = ${fields.price} WHERE id = ${id}`;
+  }
+  if (fields.groupLabel !== undefined) {
+    await sql`UPDATE catalog_presentations SET group_label = ${fields.groupLabel} WHERE id = ${id}`;
+  }
+  if (fields.note !== undefined) {
+    await sql`UPDATE catalog_presentations SET note = ${fields.note} WHERE id = ${id}`;
+  }
+}
+
+export async function deleteCatalogPresentation(id: number): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM catalog_presentations WHERE id = ${id}`;
 }
 
 export default sql;

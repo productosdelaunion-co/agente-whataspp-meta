@@ -1,7 +1,7 @@
 import https from "node:https";
 import tls from "node:tls";
 import OpenAI from "openai";
-import { SYSTEM_PROMPT } from "./system-prompt";
+import { buildSystemPrompt } from "./system-prompt";
 import type { Message } from "./db";
 
 // NODE_OPTIONS=--use-system-ca (necesario para que Baileys/WhatsApp validen
@@ -32,7 +32,7 @@ export async function generateReply(history: Message[]): Promise<string> {
   const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
 
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: await buildSystemPrompt() },
     ...history.map((m) => ({
       role: mapRoleForLLM(m.role),
       content: m.content,
