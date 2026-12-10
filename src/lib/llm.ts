@@ -27,6 +27,21 @@ function mapRoleForLLM(role: Message["role"]): "user" | "assistant" {
   return role === "user" ? "user" : "assistant";
 }
 
+// Red de seguridad: ya ocurrió en producción que el LLM escribió una nota
+// dirigida al equipo interno (p. ej. "📩 Notificación interna: ...") dentro
+// de la respuesta que se envía al cliente. El prompt ya lo prohíbe
+// explícitamente, pero como el LLM no garantiza cumplirlo siempre, se filtra
+// cualquier párrafo con ese patrón antes de enviarlo por WhatsApp.
+const INTERNAL_NOTE_PATTERN = /notificaci[oó]n interna|nota interna|nota para el asesor/i;
+
+function stripInternalNotes(reply: string): string {
+  const paragraphs = reply.split(/\n\s*\n/);
+  const clean = paragraphs.filter((p) => !INTERNAL_NOTE_PATTERN.test(p));
+  if (clean.length === paragraphs.length) return reply;
+  console.warn("[llm] Se filtró una nota interna de la respuesta antes de enviarla al cliente");
+  return clean.join("\n\n").trim();
+}
+
 export async function generateReply(history: Message[]): Promise<string> {
   const client = getClient();
   const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
@@ -48,5 +63,6 @@ export async function generateReply(history: Message[]): Promise<string> {
   if (!reply) {
     throw new Error("OpenAI no devolvió contenido en la respuesta");
   }
-  return reply.trim();
+  const cleaned = stripInternalNotes(reply.trim());
+  return cleaned || reply.trim();
 }
