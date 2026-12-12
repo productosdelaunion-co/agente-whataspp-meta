@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { put } from "@vercel/blob";
 import { getOrCreateConversation, insertMessage, getRecentHistory, setConnectionState } from "./db";
 import { generateReply } from "./llm";
-import { sendTwilioTextMessage } from "./twilio-client";
+import { sendTwilioTextMessage, downloadTwilioMedia } from "./twilio-client";
 import { handleIncomingAttachment } from "./attachments";
 import { notifyNewMessage } from "./push";
 
@@ -68,7 +69,19 @@ export async function handleTwilioInboundMessage(message: TwilioInboundMessage):
   const notifyTitle = conversation.name || message.from;
 
   if (isImage) {
-    await insertMessage(conversationId, "user", message.text || "[imagen adjunta]");
+    // El mediaUrl de Twilio requiere autenticación Basic para descargarse, así
+    // que no sirve directo en un <img src> del navegador: se re-hostea en
+    // Vercel Blob (igual que las imágenes que el asesor envía desde el
+    // dashboard) para que el mensaje quede con una URL pública mostrable.
+    const buffer = await downloadTwilioMedia(message.mediaUrl!);
+    const extension = message.mediaContentType!.split("/")[1] || "jpg";
+    const blob = await put(`whatsapp-inbound-${conversationId}-${Date.now()}.${extension}`, buffer, {
+      access: "public",
+      addRandomSuffix: true,
+      contentType: message.mediaContentType!,
+    });
+
+    await insertMessage(conversationId, "user", message.text || "[imagen adjunta]", blob.url, message.mediaContentType);
     await notifyNewMessage(notifyTitle, message.text || "📎 Envió una imagen");
     await handleIncomingAttachment(conversationId, message.from, message.mediaUrl!, message.mediaContentType!);
     return;

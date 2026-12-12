@@ -1,3 +1,20 @@
+export async function downloadTwilioMedia(mediaUrl: string): Promise<Buffer> {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+
+  if (!accountSid || !authToken) {
+    throw new Error("TWILIO_ACCOUNT_SID o TWILIO_AUTH_TOKEN no configurados");
+  }
+
+  const response = await fetch(mediaUrl, {
+    headers: { Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}` },
+  });
+  if (!response.ok) {
+    throw new Error(`No se pudo descargar la imagen de Twilio: ${response.status}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
+}
+
 export async function sendTwilioTextMessage(
   to: string,
   body: string,
